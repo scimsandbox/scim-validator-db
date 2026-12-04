@@ -34,6 +34,8 @@ The runtime image is built on a minimal hardened JRE with no shell, package mana
 ```bash
 docker run --rm --entrypoint java \
   -e FLYWAY_URL=... -e FLYWAY_USER=... -e FLYWAY_PASSWORD=... \
+  -e FLYWAY_LOCATIONS=filesystem:/flyway/sql \
+  -e FLYWAY_CONNECT_RETRIES=5 \
   edipal/scim-validator-db:latest \
   -cp '/usr/share/flyway/lib/flyway/*:/usr/share/flyway/lib/*' \
   org.flywaydb.commandline.Main info

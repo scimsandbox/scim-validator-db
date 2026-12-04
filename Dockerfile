@@ -1,7 +1,17 @@
-FROM dhi.io/flyway:12-debian13@sha256:ea35d91f704faf7812ecad6b7a48b6956037bf82b3a131a811a5443e2ef3e9d3
+FROM dhi.io/flyway:12-debian13@sha256:295b5e3f0615d9e493bb0eb395b2411d4e946ad0a6968856b9bafd47814e6c12 AS flyway
 
-COPY --chmod=0555 sql/ /flyway/sql/
+USER 0:0
+COPY --chown=0:0 --chmod=0444 sql/ /usr/share/flyway/sql/
+# Remove unused MSSQL JDBC driver (previously flagged by Trivy) before copying into runtime stage.
+RUN rm -f /usr/share/flyway/lib/mssql-jdbc-*.jar
+
+# Run Flyway directly on a minimal hardened JRE image (no shell, no OpenSSL, no package manager).
+# COPY --from creates root-owned 0755 directories with 0444 read-only SQL files (non-writable by UID 65532).
+FROM dhi.io/eclipse-temurin:21-alpine3.23@sha256:d05ff44dc9f118eaa6e69e3240a47d902d57a5960b91a7bc81be892e012067e7
+
+COPY --from=flyway --chown=0:0 /usr/share/flyway/lib/ /usr/share/flyway/lib/
+COPY --from=flyway --chown=0:0 /usr/share/flyway/sql/ /flyway/sql/
 
 USER 65532:65532
 
-ENTRYPOINT ["flyway", "migrate", "-locations=filesystem:/flyway/sql", "-connectRetries=5"]
+ENTRYPOINT ["java", "-cp", "/usr/share/flyway/lib/flyway/*:/usr/share/flyway/lib/*", "org.flywaydb.commandline.Main", "migrate", "-locations=filesystem:/flyway/sql", "-connectRetries=5"]

@@ -2,8 +2,10 @@ FROM dhi.io/flyway:12-debian13@sha256:295b5e3f0615d9e493bb0eb395b2411d4e946ad0a6
 
 USER 0:0
 COPY --chown=0:0 --chmod=0444 sql/ /usr/share/flyway/sql/
-# Remove unused MSSQL JDBC driver (previously flagged by Trivy) before copying into runtime stage.
-RUN rm -f /usr/share/flyway/lib/mssql-jdbc-*.jar
+# Remove unused MSSQL JDBC driver (previously flagged by Trivy) before copying into runtime stage,
+# and ensure any nested SQL subdirectories remain traversable (a+rX) while files stay 0444.
+RUN rm -f /usr/share/flyway/lib/mssql-jdbc-*.jar \
+    && chmod -R a+rX /usr/share/flyway/sql
 
 # Run Flyway directly on a minimal hardened JRE image (no shell, no OpenSSL, no package manager).
 # COPY --from creates root-owned 0755 directories with 0444 read-only SQL files (non-writable by UID 65532).
